@@ -1,0 +1,22 @@
+---
+import { LOGO_PATH } from '../lib/brand';
+---
+
+<svg viewBox="0 0 224 47" role="img" aria-label="HatoMaster">
+  <path d={LOGO_PATH}></path>
+  <text x="38.5" y="43.5">atoMaster</text>
+</svg>
+
+<style>
+  svg {
+    display: block;
+    overflow: visible;
+  }
+  path {
+    fill: var(--green-300);
+  }
+  text {
+    fill: var(--paper);
+    font: 700 38px var(--font-display);
+  }
+</style>

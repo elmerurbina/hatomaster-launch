@@ -1,0 +1,286 @@
+---
+import Panel from '../layouts/Panel.astro';
+import { EVENT_COLUMNS, LIMITS, type EventSettings, type Invitation } from '../lib/event';
+
+const { supabase } = Astro.locals;
+const [event, invitations] = await Promise.all([
+  supabase.from('event_settings').select(EVENT_COLUMNS).single<EventSettings>(),
+  supabase
+    .from('invitations')
+    .select('id, guest_name, created_at', { count: 'exact' })
+    .order('created_at', { ascending: false })
+    .limit(1000)
+    .overrideTypes<Invitation[], { merge: false }>(),
+]);
+if (event.error) throw event.error;
+if (invitations.error) throw invitations.error;
+---
+
+<Panel title="Invitaciones">
+  <div
+    class="workspace"
+    id="workspace"
+    data-event={JSON.stringify(event.data)}
+    data-invitations={JSON.stringify(invitations.data)}
+    data-total={invitations.count}
+  >
+    <div class="column">
+      <div>
+        <h1>Nueva invitación</h1>
+        <p class="intro">
+          Escribe el nombre como debe leerse en la tarjeta. Se guarda en la lista y se descarga en PNG.
+        </p>
+        <form class="form" id="create">
+          <label>
+            Nombre de la persona
+            <input name="guest_name" maxlength={LIMITS.guest} autocomplete="off" required />
+          </label>
+          <div class="submit">
+            <button class="primary">Generar invitación</button>
+            <p class="status" id="status" role="status"></p>
+          </div>
+        </form>
+      </div>
+
+      <section aria-labelledby="list-title">
+        <div class="list-head">
+          <h2 id="list-title">Generadas (<span id="total"></span>)</h2>
+          <input type="search" id="search" placeholder="Buscar por nombre" aria-label="Buscar por nombre" />
+        </div>
+        <p id="empty" class="empty"></p>
+        <ul id="list"></ul>
+      </section>
+    </div>
+    <canvas class="card-preview" id="preview" role="img"></canvas>
+  </div>
+
+  <template id="row">
+    <li>
+      <span class="name"></span>
+      <time></time>
+      <button class="quiet" type="button" data-action="download">Descargar</button>
+      <button class="quiet" type="button" data-action="delete">Eliminar</button>
+    </li>
+  </template>
+
+  <dialog id="confirm" aria-labelledby="confirm-title">
+    <form method="dialog">
+      <h2 id="confirm-title">¿Eliminar esta invitación?</h2>
+      <p>Se quitará a <strong id="confirm-name"></strong> de la lista. No se puede deshacer.</p>
+      <div class="dialog-actions">
+        <button class="quiet" value="cancel">Cancelar</button>
+        <button class="danger" value="delete">Eliminar</button>
+      </div>
+    </form>
+  </dialog>
+</Panel>
+
+<script>
+  import { actions } from 'astro:actions';
+  import { downloadCard, drawCard } from '../lib/card';
+  import type { EventSettings, Invitation } from '../lib/event';
+
+  const $ = <T extends HTMLElement>(id: string) => document.getElementById(id) as T;
+  const workspace = $('workspace');
+  const event: EventSettings = JSON.parse(workspace.dataset.event!);
+  let invitations: Invitation[] = JSON.parse(workspace.dataset.invitations!);
+  let total = Number(workspace.dataset.total);
+
+  const form = $<HTMLFormElement>('create');
+  const nameInput = form.elements.namedItem('guest_name') as HTMLInputElement;
+  const submit = form.querySelector('button')!;
+  const search = $<HTMLInputElement>('search');
+  const preview = $<HTMLCanvasElement>('preview');
+  const status = $('status');
+  const dialog = $<HTMLDialogElement>('confirm');
+  const dateFormat = new Intl.DateTimeFormat('es-NI', { day: 'numeric', month: 'short' });
+
+  function report(message: string, isError = false) {
+    status.textContent = message;
+    status.toggleAttribute('data-error', isError);
+  }
+
+  const plain = (value: string) => value.normalize('NFD').replace(/\p{M}/gu, '').toLowerCase();
+
+  function createRow(item: Invitation) {
+    const row = $<HTMLTemplateElement>('row').content.cloneNode(true) as DocumentFragment;
+    row.querySelector('li')!.dataset.id = item.id;
+    row.querySelector('.name')!.textContent = item.guest_name;
+    const time = row.querySelector('time')!;
+    time.dateTime = item.created_at;
+    time.textContent = dateFormat.format(new Date(item.created_at));
+    for (const button of row.querySelectorAll('button')) {
+      button.setAttribute('aria-label', `${button.textContent} la invitación de ${item.guest_name}`);
+    }
+    return row;
+  }
+
+  function renderList() {
+    const query = plain(search.value.trim());
+    const visible = invitations.filter((item) => plain(item.guest_name).includes(query));
+    $('total').textContent = String(total);
+    $('empty').textContent = visible.length
+      ? ''
+      : query
+        ? 'Nadie en la lista coincide con esa búsqueda.'
+        : 'Todavía no hay invitaciones. La primera aparecerá aquí.';
+    $('list').replaceChildren(...visible.map(createRow));
+  }
+
+  nameInput.addEventListener('input', () => drawCard(preview, event, nameInput.value));
+  search.addEventListener('input', renderList);
+
+  form.addEventListener('submit', async (submitEvent) => {
+    submitEvent.preventDefault();
+    if (!nameInput.value.trim()) {
+      report('Escribe el nombre de la persona.', true);
+      return;
+    }
+    submit.disabled = true;
+    report('Generando…');
+    try {
+      const { data, error } = await actions.createInvitation({ guest_name: nameInput.value });
+      if (error) {
+        report(error.message, true);
+        return;
+      }
+      invitations = [data, ...invitations];
+      total += 1;
+      renderList();
+      await downloadCard(event, data.guest_name);
+      report(`Invitación de ${data.guest_name} descargada.`);
+      nameInput.select();
+    } catch {
+      report('No se pudo generar la imagen. Revisa tu conexión e inténtalo de nuevo.', true);
+    } finally {
+      submit.disabled = false;
+    }
+  });
+
+  $('list').addEventListener('click', async (clickEvent) => {
+    const button = (clickEvent.target as Element).closest<HTMLButtonElement>('button[data-action]');
+    const item = invitations.find(({ id }) => id === button?.closest('li')?.dataset.id);
+    if (!button || !item) return;
+
+    if (button.dataset.action === 'download') {
+      try {
+        await downloadCard(event, item.guest_name);
+        report(`Invitación de ${item.guest_name} descargada.`);
+      } catch {
+        report('No se pudo crear la imagen. Inténtalo de nuevo.', true);
+      }
+      return;
+    }
+    $('confirm-name').textContent = item.guest_name;
+    dialog.dataset.id = item.id;
+    dialog.returnValue = '';
+    dialog.showModal();
+  });
+
+  dialog.addEventListener('close', async () => {
+    const id = dialog.dataset.id;
+    if (dialog.returnValue !== 'delete' || !id) return;
+    try {
+      const { error } = await actions.deleteInvitation({ id });
+      if (error) {
+        report(error.message, true);
+        return;
+      }
+      invitations = invitations.filter((item) => item.id !== id);
+      total -= 1;
+      renderList();
+      report('Invitación eliminada.');
+    } catch {
+      report('No se pudo eliminar. Revisa tu conexión e inténtalo de nuevo.', true);
+    }
+  });
+
+  renderList();
+  drawCard(preview, event, nameInput.value);
+</script>
+
+<style>
+  section {
+    margin-top: 3rem;
+  }
+  .list-head {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.75rem 1.5rem;
+    margin-bottom: 1rem;
+  }
+  .list-head input {
+    flex: 0 1 16rem;
+  }
+  .empty {
+    color: var(--ink-muted);
+  }
+  ul {
+    margin: 0;
+    padding: 0;
+    list-style: none;
+  }
+  li {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto auto auto;
+    align-items: center;
+    padding: 0.375rem 0;
+    border-top: 1px solid var(--line);
+  }
+  .name {
+    font-weight: 600;
+    overflow-wrap: anywhere;
+  }
+  time {
+    padding: 0 0.75rem;
+    color: var(--ink-muted);
+  }
+  li button {
+    padding: 0 0.75rem;
+  }
+  dialog {
+    max-width: 26rem;
+    padding: 1.5rem;
+    border: 0;
+    border-radius: 12px;
+    background: var(--surface);
+    color: var(--ink);
+  }
+  dialog::backdrop {
+    background: rgb(46 46 46 / 0.5);
+  }
+  dialog p {
+    margin-top: 0.75rem;
+  }
+  .dialog-actions {
+    display: flex;
+    justify-content: flex-end;
+    gap: 0.5rem;
+    margin-top: 1.5rem;
+  }
+  @media (max-width: 56rem) {
+    .column {
+      display: contents;
+    }
+    section {
+      order: 1;
+      margin-top: 0;
+    }
+  }
+  @media (max-width: 30rem) {
+    li {
+      grid-template-columns: minmax(0, 1fr) auto auto;
+    }
+    time {
+      display: none;
+    }
+    li button {
+      padding: 0 0.5rem;
+    }
+    .list-head input {
+      flex: 1 1 100%;
+    }
+  }
+</style>

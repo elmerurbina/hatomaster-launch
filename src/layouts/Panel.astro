@@ -1,0 +1,106 @@
+---
+import Logo from '../components/Logo.astro';
+import Base from './Base.astro';
+
+interface Props {
+  title: string;
+}
+const { title } = Astro.props;
+const links = [
+  { href: '/', label: 'Invitaciones' },
+  { href: '/evento', label: 'Evento' },
+];
+---
+
+<Base title={title}>
+  <header>
+    <div class="bar">
+      <a class="home" href="/"><Logo /></a>
+      <nav aria-label="Principal">
+        {
+          links.map(({ href, label }) => (
+            <a href={href} aria-current={Astro.url.pathname === href ? 'page' : undefined}>
+              {label}
+            </a>
+          ))
+        }
+      </nav>
+      <form method="post" action="/logout">
+        <span class="who">{Astro.locals.staff?.name}</span>
+        <button>Salir</button>
+      </form>
+    </div>
+  </header>
+  <main><slot /></main>
+</Base>
+
+<style>
+  header {
+    background: var(--green-900);
+    color: var(--paper);
+  }
+  header :focus-visible {
+    outline-color: var(--paper);
+  }
+  .bar,
+  main {
+    max-width: 75rem;
+    margin: 0 auto;
+    padding: 0 1.5rem;
+  }
+  .bar {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.25rem 2rem;
+    padding-block: 0.75rem;
+  }
+  .home :global(svg) {
+    height: 2.25rem;
+  }
+  nav {
+    display: flex;
+  }
+  nav a {
+    display: flex;
+    align-items: center;
+    min-height: 2.75rem;
+    padding: 0 0.75rem;
+    color: inherit;
+    font-weight: 600;
+    text-decoration: none;
+  }
+  nav a:hover,
+  nav a[aria-current] {
+    text-decoration: underline;
+    text-decoration-thickness: 2px;
+    text-underline-offset: 0.5rem;
+  }
+  form {
+    display: flex;
+    align-items: center;
+    gap: 0.75rem;
+    margin-left: auto;
+  }
+  button {
+    background: transparent;
+    border-color: var(--green-300);
+    color: inherit;
+  }
+  button:hover {
+    background: var(--green-700);
+  }
+  main {
+    padding-block: 2.5rem 4rem;
+  }
+  @media (max-width: 44rem) {
+    .who {
+      display: none;
+    }
+    nav {
+      order: 1;
+      width: 100%;
+      margin-left: -0.75rem;
+    }
+  }
+</style>

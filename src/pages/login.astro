@@ -1,0 +1,118 @@
+---
+import Logo from '../components/Logo.astro';
+import Base from '../layouts/Base.astro';
+
+let error = '';
+let email = '';
+
+if (Astro.request.method === 'POST') {
+  const form = await Astro.request.formData();
+  email = String(form.get('email') ?? '').trim();
+  const password = String(form.get('password') ?? '');
+  const { supabase } = Astro.locals;
+
+  const { data, error: signInError } = await supabase.auth.signInWithPassword({ email, password });
+  if (signInError?.status === 400) {
+    error = 'El correo o la contraseña no son correctos.';
+  } else if (signInError?.status === 429) {
+    error = 'Demasiados intentos. Espera unos minutos y vuelve a probar.';
+  } else if (signInError) {
+    console.error('Error al iniciar sesión', signInError);
+    error = 'No se pudo conectar con el servidor. Inténtalo de nuevo.';
+  } else {
+    const { data: staff } = await supabase
+      .from('staff')
+      .select('user_id')
+      .eq('user_id', data.user!.id)
+      .maybeSingle();
+    if (staff) return Astro.redirect('/', 303);
+    await supabase.auth.signOut({ scope: 'local' });
+    error = 'Tu cuenta no está autorizada para generar invitaciones.';
+  }
+}
+---
+
+<Base title="Iniciar sesión">
+  <main>
+    <div class="brand">
+      <svg class="sweep" viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true">
+        <path fill="var(--green-100)" d="M0 0H72C106 30 106 70 78 100H0Z"></path>
+        <path fill="var(--green-500)" d="M0 0H66C99 30 99 70 72 100H0Z"></path>
+        <path fill="var(--green-900)" d="M0 0H60C92 30 92 70 66 100H0Z"></path>
+      </svg>
+      <Logo />
+    </div>
+    <section>
+      <h1>Invitaciones del lanzamiento</h1>
+      <p class="intro">Acceso solo para personal autorizado.</p>
+      <form class="form" method="post">
+        <label>
+          Correo
+          <input type="email" name="email" value={email} autocomplete="username" required />
+        </label>
+        <label>
+          Contraseña
+          <input type="password" name="password" autocomplete="current-password" required />
+        </label>
+        {
+          error && (
+            <p class="status" data-error role="alert">
+              {error}
+            </p>
+          )
+        }
+        <button class="primary">Iniciar sesión</button>
+      </form>
+    </section>
+  </main>
+</Base>
+
+<style>
+  main {
+    display: grid;
+    grid-template-columns: 1.2fr 1fr;
+    min-height: 100dvh;
+  }
+  .brand {
+    position: relative;
+    display: flex;
+    align-items: center;
+    padding-left: 10%;
+  }
+  .sweep {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+  }
+  .brand > :global(svg:last-child) {
+    position: relative;
+    width: 58%;
+    max-width: 26rem;
+  }
+  section {
+    align-self: center;
+    width: 100%;
+    max-width: 27rem;
+    padding: 2rem 1.5rem;
+  }
+  @media (max-width: 48rem) {
+    main {
+      grid-template-columns: 1fr;
+      grid-template-rows: auto 1fr;
+    }
+    .sweep {
+      display: none;
+    }
+    .brand {
+      padding: 2rem 1.5rem;
+      background: var(--green-900);
+    }
+    .brand > :global(svg:last-child) {
+      width: 13rem;
+    }
+    section {
+      align-self: start;
+    }
+  }
+</style>

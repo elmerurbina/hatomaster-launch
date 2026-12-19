@@ -1,0 +1,108 @@
+---
+import Panel from '../layouts/Panel.astro';
+import { EVENT_COLUMNS, LIMITS, type EventSettings } from '../lib/event';
+
+const { data: event, error } = await Astro.locals.supabase
+  .from('event_settings')
+  .select(EVENT_COLUMNS)
+  .single<EventSettings>();
+if (error) throw error;
+---
+
+<Panel title="Evento">
+  <div class="workspace">
+    <div>
+      <h1>Datos del evento</h1>
+      <p class="intro">
+        Los cambios se aplican a las invitaciones que descargues desde ahora. Las imágenes ya enviadas no cambian.
+      </p>
+      <form class="form" id="event">
+        <label>
+          Título
+          <input name="headline" value={event.headline} maxlength={LIMITS.headline} required />
+        </label>
+        <label>
+          Mensaje
+          <textarea name="message" rows="3" maxlength={LIMITS.message} required set:text={event.message} />
+        </label>
+        <div class="when">
+          <label>
+            Fecha
+            <input type="date" name="event_date" value={event.event_date} required />
+          </label>
+          <label>
+            Hora de inicio
+            <input type="time" name="start_time" value={event.start_time.slice(0, 5)} required />
+          </label>
+          <label>
+            Hora de cierre
+            <input type="time" name="end_time" value={event.end_time.slice(0, 5)} required />
+          </label>
+        </div>
+        <label>
+          Dirección
+          <input name="venue" value={event.venue} maxlength={LIMITS.venue} required />
+        </label>
+        <div class="submit">
+          <button class="primary">Guardar cambios</button>
+          <p class="status" id="status" role="status"></p>
+        </div>
+      </form>
+    </div>
+    <canvas class="card-preview" id="preview" role="img"></canvas>
+  </div>
+</Panel>
+
+<script>
+  import { actions, isInputError } from 'astro:actions';
+  import { drawCard } from '../lib/card';
+  import type { EventSettings } from '../lib/event';
+
+  const form = document.getElementById('event') as HTMLFormElement;
+  const preview = document.getElementById('preview') as HTMLCanvasElement;
+  const status = document.getElementById('status')!;
+  const submit = form.querySelector('button')!;
+
+  const values = () => Object.fromEntries(new FormData(form)) as unknown as EventSettings;
+
+  function report(message: string, isError = false) {
+    status.textContent = message;
+    status.toggleAttribute('data-error', isError);
+  }
+
+  form.addEventListener('input', () => {
+    report('');
+    drawCard(preview, values(), '');
+  });
+
+  form.addEventListener('submit', async (submitEvent) => {
+    submitEvent.preventDefault();
+    const input = values();
+    if (input.end_time <= input.start_time) {
+      report('La hora de cierre debe ser posterior a la de inicio.', true);
+      return;
+    }
+    submit.disabled = true;
+    report('Guardando…');
+    try {
+      const { error } = await actions.updateEvent(input);
+      if (!error) report('Cambios guardados.');
+      else if (isInputError(error)) report('Revisa los datos: hay un campo vacío o no válido.', true);
+      else report(error.message, true);
+    } catch {
+      report('No se pudo guardar. Revisa tu conexión e inténtalo de nuevo.', true);
+    } finally {
+      submit.disabled = false;
+    }
+  });
+
+  drawCard(preview, values(), '');
+</script>
+
+<style>
+  .when {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(9.5rem, 1fr));
+    gap: 1.25rem;
+  }
+</style>
