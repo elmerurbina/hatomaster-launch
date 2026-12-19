@@ -1,4 +1,6 @@
 ---
+import cow from '../assets/vaca-holstein.webp';
+import cowWide from '../assets/vaca-negra.webp';
 import Logo from '../components/Logo.astro';
 import Base from '../layouts/Base.astro';
 
@@ -35,10 +37,15 @@ if (Astro.request.method === 'POST') {
 <Base title="Iniciar sesión">
   <main>
     <div class="brand">
+      <picture>
+        <source media="(max-width: 48rem)" srcset={cowWide.src} width={cowWide.width} height={cowWide.height} />
+        <img src={cow.src} width={cow.width} height={cow.height} alt="" />
+      </picture>
       <svg class="sweep" viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true">
-        <path fill="var(--green-100)" d="M0 0H72C106 30 106 70 78 100H0Z"></path>
-        <path fill="var(--green-500)" d="M0 0H66C99 30 99 70 72 100H0Z"></path>
-        <path fill="var(--green-900)" d="M0 0H60C92 30 92 70 66 100H0Z"></path>
+        <path fill="var(--green-900)" d="M100 0H70C94 30 94 70 74 100H100Z"></path>
+        <path fill="var(--green-500)" d="M100 0H74C97 30 97 70 78 100H100Z"></path>
+        <path fill="var(--green-100)" d="M100 0H78C100 30 100 70 82 100H100Z"></path>
+        <path fill="var(--paper)" d="M100 0H82C103 30 103 70 86 100H100Z"></path>
       </svg>
       <Logo />
     </div>
@@ -75,20 +82,34 @@ if (Astro.request.method === 'POST') {
   }
   .brand {
     position: relative;
-    display: flex;
-    align-items: center;
-    padding-left: 10%;
+    overflow: hidden;
+    padding: 2.5rem;
   }
+  picture {
+    position: absolute;
+    inset: 0 2px 0 0;
+  }
+  picture::after {
+    content: '';
+    position: absolute;
+    inset: 0;
+    background: linear-gradient(rgb(47 93 58 / 0.9), rgb(47 93 58 / 0) 45%);
+  }
+  img,
   .sweep {
     position: absolute;
     inset: 0;
     width: 100%;
     height: 100%;
   }
+  img {
+    object-fit: cover;
+    object-position: 50% 40%;
+  }
   .brand > :global(svg:last-child) {
     position: relative;
-    width: 58%;
-    max-width: 26rem;
+    width: 55%;
+    max-width: 20rem;
   }
   section {
     align-self: center;
@@ -104,9 +125,12 @@ if (Astro.request.method === 'POST') {
     .sweep {
       display: none;
     }
+    picture {
+      right: 0;
+    }
     .brand {
-      padding: 2rem 1.5rem;
-      background: var(--green-900);
+      min-height: 15rem;
+      padding: 1.5rem;
     }
     .brand > :global(svg:last-child) {
       width: 13rem;

@@ -46,9 +46,9 @@ for each row execute function private.stamp_event_settings();
 insert into public.event_settings (headline, message, event_date, start_time, end_time, venue)
 values (
   'Invitación especial',
-  'Tenemos el gusto de invitarle al lanzamiento oficial de HatoMaster.',
+  'Lanzamiento y conferencias sobre la plataforma',
   '2027-01-19', '14:00', '16:00',
-  'Ministerio de la Familia, ½ al sur'
+  'Ministerio de la Familia, ½ al sur, Juigalpa'
 );
 
 create table public.invitations (
@@ -66,6 +66,8 @@ alter table public.invitations enable row level security;
 
 revoke all on public.staff, public.event_settings, public.invitations from anon, authenticated;
 grant select on public.staff to authenticated;
+-- Lo usa scripts/crear-personal.mjs con la clave secreta.
+grant select, insert, update on public.staff to service_role;
 grant select on public.event_settings to authenticated;
 grant update (headline, message, event_date, start_time, end_time, venue) on public.event_settings to authenticated;
 grant select, delete on public.invitations to authenticated;

@@ -9,7 +9,8 @@
   "scripts": {
     "dev": "astro dev",
     "build": "astro check && astro build",
-    "check": "astro check"
+    "check": "astro check",
+    "crear-personal": "node --env-file-if-exists=.env scripts/crear-personal.mjs"
   },
   "dependencies": {
     "@astrojs/vercel": "^12.0.2",

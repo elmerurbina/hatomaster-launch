@@ -7,10 +7,13 @@ una tarjeta PNG de 1080 × 1350. Astro, Supabase (login y base de datos) y Verce
 
 1. Crea un proyecto en Supabase y ejecuta `supabase/migrations/20261219000000_init.sql` en el SQL Editor.
 2. En **Authentication > Sign In / Providers**, desactiva el registro de usuarios nuevos.
-3. Crea cada usuario en **Authentication > Users > Add user** y autorízalo con
-   `supabase/autorizar-personal.sql`. Sin ese segundo paso la cuenta no puede entrar.
-4. Copia `.env.example` como `.env` y completa la URL y la clave publicable (Project Settings > API Keys).
-5. `npm install` y `npm run dev`.
+3. Copia `.env.example` como `.env` y completa la URL y la clave publicable (Project Settings > API Keys).
+4. `npm install`
+5. Crea cada cuenta autorizada. El comando pide la clave secreta de Supabase y la contraseña, y no las guarda:
+   `npm run crear-personal -- correo@ejemplo.com "Nombre Apellido"`
+6. `npm run dev`
+
+También puedes crear el usuario en el panel de Supabase y autorizarlo con `supabase/autorizar-personal.sql`.
 
 ## Despliegue en Vercel
 
