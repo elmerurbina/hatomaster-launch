@@ -1,4 +1,4 @@
-import calfPhoto from '../assets/ternera.webp';
+import background from '../assets/tarjeta-fondo.webp';
 import { COLORS, LOGO_PATH } from './brand';
 import { dateParts, formatTime, type EventSettings } from './event';
 
@@ -9,7 +9,6 @@ const CARD_HEIGHT = 1350;
 const DISPLAY = '"Inter Variable", sans-serif';
 const BODY = '"DM Sans Variable", sans-serif';
 const MARGIN = 80;
-const PHOTO_TOP = -60;
 const CONTENT = CARD_WIDTH - MARGIN * 2;
 
 type Context = CanvasRenderingContext2D;
@@ -80,21 +79,22 @@ function drawLogo(ctx: Context, x: number, y: number, height: number) {
   ctx.restore();
 }
 
-/** Foto de la ternera, con un velo verde en la esquina donde va el título. */
+/** La foto ya viene encuadrada a 1080 × 920 y con el color igualado. Se funde arriba con el verde de la marca para que el título se lea sobre cualquier imagen. */
 function drawPhoto(ctx: Context, photo: HTMLImageElement) {
-  const height = (CARD_WIDTH * photo.naturalHeight) / photo.naturalWidth;
-  ctx.drawImage(photo, 0, PHOTO_TOP, CARD_WIDTH, height);
+  ctx.drawImage(photo, 0, 0);
 
-  const veil = ctx.createLinearGradient(0, 0, 720, 600);
-  veil.addColorStop(0, `${COLORS.green900}F5`);
-  veil.addColorStop(0.55, `${COLORS.green900}D0`);
+  const veil = ctx.createLinearGradient(0, 0, 0, 410);
+  veil.addColorStop(0, COLORS.green900);
+  veil.addColorStop(0.5, `${COLORS.green900}E6`);
+  veil.addColorStop(0.75, `${COLORS.green900}80`);
   veil.addColorStop(1, `${COLORS.green900}00`);
   ctx.fillStyle = veil;
-  ctx.fillRect(0, 0, CARD_WIDTH, CARD_HEIGHT);
+  ctx.fillRect(0, 0, CARD_WIDTH, 410);
 }
 
-function drawPanel(ctx: Context, color: string, top: number) {
-  ctx.fillStyle = color;
+function drawPanel(ctx: Context) {
+  const top = 800;
+  ctx.fillStyle = COLORS.green900;
   ctx.beginPath();
   ctx.moveTo(0, top);
   ctx.bezierCurveTo(300, top - 40, 720, top + 40, CARD_WIDTH, top + 90);
@@ -111,22 +111,20 @@ function paint(canvas: HTMLCanvasElement, event: EventSettings, name: string, ph
   if (!ctx) throw new Error('Este navegador no puede generar la imagen.');
 
   drawPhoto(ctx, photo);
-  drawPanel(ctx, COLORS.green100, 752);
-  drawPanel(ctx, COLORS.green500, 774);
-  drawPanel(ctx, COLORS.green900, 800);
-  drawLogo(ctx, MARGIN, 56, 106);
+  drawPanel(ctx);
+  drawLogo(ctx, MARGIN, 60, 84);
 
   const headline = fit(ctx, {
     text: event.headline,
     font: (size) => `700 ${size}px ${DISPLAY}`,
-    size: 118,
+    size: 96,
     minSize: 40,
-    width: 620,
-    maxLines: 2,
-    leading: 1.04,
+    width: CONTENT,
+    maxLines: 1,
+    leading: 1,
   });
   ctx.fillStyle = COLORS.paper;
-  drawLines(ctx, headline, MARGIN, 318);
+  drawLines(ctx, headline, MARGIN, 270);
 
   const nameFont = (size: number) => `700 ${size}px ${DISPLAY}`;
   ctx.font = nameFont(60);
@@ -201,15 +199,11 @@ function paint(canvas: HTMLCanvasElement, event: EventSettings, name: string, ph
 let photoRequest: Promise<HTMLImageElement> | undefined;
 
 function loadPhoto() {
-  photoRequest ??= (async () => {
-    const photo = new Image();
-    photo.src = calfPhoto.src;
-    await photo.decode();
-    return photo;
-  })().catch((error) => {
-    photoRequest = undefined;
-    throw error;
-  });
+  if (photoRequest) return photoRequest;
+  const photo = new Image();
+  photo.src = background.src;
+  photoRequest = photo.decode().then(() => photo);
+  photoRequest.catch(() => (photoRequest = undefined));
   return photoRequest;
 }
 
